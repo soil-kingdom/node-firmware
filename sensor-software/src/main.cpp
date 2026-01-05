@@ -1,86 +1,73 @@
 #include <Arduino.h>
+#include <SPI.h>
+#include <LoRa.h>
 
-// Le capteur est branché sur Serial1 (Pins 13/14 du MKR 1310)
+// Fréquence : 868E6 pour l'Europe, 915E6 pour l'Amérique
+const long frequency = 868E6; 
 
 void setup() {
-  // Serial USB pour l'affichage sur le PC
-  Serial.begin(115200);
+  Serial.begin(115200);   // USB
+  Serial1.begin(9600);    // Capteur Plant Monitor
 
-  // Serial1 pour communiquer avec le Plant Monitor
-  // La doc précise 9600 baud
-  Serial1.begin(9600);
+  // Attente USB (optionnel, utile pour le debug)
+  // while (!Serial);
 
-  // Attente que le port USB soit prêt (optionnel)
-  while (!Serial && millis() < 3000);
+  Serial.println("--- Démarrage LoRa Sender ---");
 
-  Serial.println("--- Test MonkMakes Plant Monitor ---");
-  
-  // Allumer la LED intégrée du capteur pour dire bonjour (commande 'L')
-  Serial1.print('L'); 
-  delay(1000);
-  Serial1.print('l'); // Eteindre la LED
+  // Initialisation LoRa
+  if (!LoRa.begin(frequency)) {
+    Serial.println("Erreur : Impossible de démarrer le module LoRa !");
+    while (1); // On bloque ici si le LoRa ne marche pas
+  }
+  Serial.println("LoRa démarré avec succès !");
+
+  // Petit clignotement capteur pour dire qu'on est prêt
+  Serial1.print('L'); delay(500); Serial1.print('l');
 }
 
-// Fonction utilitaire pour envoyer une commande et lire la réponse
-void askSensor(char command, String label, String unit) {
-  // Vider le buffer de réception avant d'envoyer (au cas où)
+// Fonction qui demande une valeur et la RETOURNE sous forme de texte
+String getSensorValue(char command) {
+  // Vider le buffer
   while(Serial1.available()) { Serial1.read(); }
-
-  // Envoyer la commande (juste une lettre, pas de println)
+  
   Serial1.print(command);
-
-  // Attendre la réponse (Timeout simple)
+  
   unsigned long start = millis();
   while (!Serial1.available()) {
-    if (millis() - start > 1000) {
-      Serial.print("Erreur : Timeout pour ");
-      Serial.println(label);
-      return;
-    }
+    if (millis() - start > 1000) return "ERR"; // Timeout
   }
 
-  // Lire la réponse jusqu'au saut de ligne
-  // Le capteur répond sous la forme "t=20.5\n"
   String response = Serial1.readStringUntil('\n');
-  
-  // Nettoyer la réponse (enlever les espaces ou retours chariots restants)
   response.trim();
-
-  // Affichage brut pour debug
-  // Serial.print("Raw: "); Serial.println(response);
-
-  // Parsing simple : on cherche le signe "="
+  
+  // On extrait juste la valeur après le "="
   int separatorIndex = response.indexOf('=');
   if (separatorIndex != -1) {
-    String valueStr = response.substring(separatorIndex + 1);
-    Serial.print(label);
-    Serial.print(": ");
-    Serial.print(valueStr);
-    Serial.print(" ");
-    Serial.println(unit);
-  } else {
-    // Cas où la réponse n'est pas au format attendu
-    Serial.print(label);
-    Serial.print(": Réponse inconnue -> ");
-    Serial.println(response);
+    return response.substring(separatorIndex + 1);
   }
+  return "ERR";
 }
 
 void loop() {
-  Serial.println("-----------------------------");
+  Serial.println("Lecture des capteurs...");
 
-  // Demander l'Humidité du sol (Water/Moisture) -> Commande 'w'
-  askSensor('w', "Humidité Sol", "%");
-  delay(200);
+  // 1. Récupération des données
+  String moisture = getSensorValue('w');
+  String temp = getSensorValue('t');
+  String humidity = getSensorValue('h');
 
-  // Demander la Température -> Commande 't'
-  askSensor('t', "Température ", "°C");
-  delay(200);
+  // 2. Création du message à envoyer
+  // Format simple : "M:55 T:22.5 H:60"
+  String payload = "M:" + moisture + " T:" + temp + " H:" + humidity;
 
-  // Demander l'Humidité de l'air -> Commande 'h'
-  askSensor('h', "Humidité Air", "%");
-  delay(200);
+  Serial.print("Envoi LoRa : ");
+  Serial.println(payload);
 
-  // Attendre avant la prochaine mesure
-  delay(2000);
+  // 3. Emission LoRa
+  LoRa.beginPacket();
+  LoRa.print(payload);
+  LoRa.endPacket();
+
+  // Attendre 5 secondes avant le prochain envoi
+  delay(5000);
 }
