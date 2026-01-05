@@ -1,55 +1,86 @@
 #include <Arduino.h>
-#include <ModbusMaster.h>
 
-// Pin DE+RE de ton module MAX485 (à adapter selon ton câblage)
-#define RS485_DE_RE 2
-
-// Instance Modbus
-ModbusMaster node;
-
-void preTransmission() {
-  digitalWrite(RS485_DE_RE, HIGH);  // activer l'émission
-}
-
-void postTransmission() {
-  digitalWrite(RS485_DE_RE, LOW);   // retour en réception
-}
+// Le capteur est branché sur Serial1 (Pins 13/14 du MKR 1310)
 
 void setup() {
-  pinMode(RS485_DE_RE, OUTPUT);
-  digitalWrite(RS485_DE_RE, LOW);   // démarrer en réception
-
+  // Serial USB pour l'affichage sur le PC
   Serial.begin(115200);
+
+  // Serial1 pour communiquer avec le Plant Monitor
+  // La doc précise 9600 baud
+  Serial1.begin(9600);
+
+  // Attente que le port USB soit prêt (optionnel)
+  while (!Serial && millis() < 3000);
+
+  Serial.println("--- Test MonkMakes Plant Monitor ---");
+  
+  // Allumer la LED intégrée du capteur pour dire bonjour (commande 'L')
+  Serial1.print('L'); 
   delay(1000);
-  Serial.println("Demarrage communication RS485...");
+  Serial1.print('l'); // Eteindre la LED
+}
 
-  // Serial1 = pins 22 (RX=D13) et 23 (TX=D14)
-  Serial1.begin(9600, SERIAL_8N1);
+// Fonction utilitaire pour envoyer une commande et lire la réponse
+void askSensor(char command, String label, String unit) {
+  // Vider le buffer de réception avant d'envoyer (au cas où)
+  while(Serial1.available()) { Serial1.read(); }
 
-  // Adresse Modbus du capteur (à adapter : souvent 1)
-  node.begin(1, Serial1);
+  // Envoyer la commande (juste une lettre, pas de println)
+  Serial1.print(command);
 
-  // callbacks DE/RE
-  node.preTransmission(preTransmission);
-  node.postTransmission(postTransmission);
+  // Attendre la réponse (Timeout simple)
+  unsigned long start = millis();
+  while (!Serial1.available()) {
+    if (millis() - start > 1000) {
+      Serial.print("Erreur : Timeout pour ");
+      Serial.println(label);
+      return;
+    }
+  }
+
+  // Lire la réponse jusqu'au saut de ligne
+  // Le capteur répond sous la forme "t=20.5\n"
+  String response = Serial1.readStringUntil('\n');
+  
+  // Nettoyer la réponse (enlever les espaces ou retours chariots restants)
+  response.trim();
+
+  // Affichage brut pour debug
+  // Serial.print("Raw: "); Serial.println(response);
+
+  // Parsing simple : on cherche le signe "="
+  int separatorIndex = response.indexOf('=');
+  if (separatorIndex != -1) {
+    String valueStr = response.substring(separatorIndex + 1);
+    Serial.print(label);
+    Serial.print(": ");
+    Serial.print(valueStr);
+    Serial.print(" ");
+    Serial.println(unit);
+  } else {
+    // Cas où la réponse n'est pas au format attendu
+    Serial.print(label);
+    Serial.print(": Réponse inconnue -> ");
+    Serial.println(response);
+  }
 }
 
 void loop() {
-  // Lire 2 registres à partir de l'adresse 0x0000 (exemple)
-  uint8_t result = node.readHoldingRegisters(0x0000, 2);
+  Serial.println("-----------------------------");
 
-  if (result == node.ku8MBSuccess) {
-    uint16_t reg0 = node.getResponseBuffer(0);
-    uint16_t reg1 = node.getResponseBuffer(1);
+  // Demander l'Humidité du sol (Water/Moisture) -> Commande 'w'
+  askSensor('w', "Humidité Sol", "%");
+  delay(200);
 
-    Serial.print("Registre 0 : ");
-    Serial.println(reg0);
-    Serial.print("Registre 1 : ");
-    Serial.println(reg1);
-  } else {
-    Serial.print("Erreur Modbus : ");
-    Serial.println(result, HEX);
-  }
+  // Demander la Température -> Commande 't'
+  askSensor('t', "Température ", "°C");
+  delay(200);
 
-  delay(1000);
+  // Demander l'Humidité de l'air -> Commande 'h'
+  askSensor('h', "Humidité Air", "%");
+  delay(200);
+
+  // Attendre avant la prochaine mesure
+  delay(2000);
 }
