@@ -21,6 +21,19 @@ void setup() {
   }
   Serial.println("LoRa démarré avec succès !");
 
+  LoRa.setSpreadingFactor(7);
+  LoRa.setSignalBandwidth(125E3);
+  LoRa.setCodingRate4(5);
+  LoRa.setSyncWord(0x12);
+  LoRa.enableCrc();
+  LoRa.setPreambleLength(8);
+
+  Serial.println("Configuration LoRa terminée :");
+  Serial.println("  - SF: 7");
+  Serial.println("  - BW: 125 kHz");
+  Serial.println("  - CR: 4/5");
+  Serial.println("  - Sync: 0x12");
+  
   // Petit clignotement capteur pour dire qu'on est prêt
   Serial1.print('L'); delay(500); Serial1.print('l');
 }
@@ -65,8 +78,18 @@ void loop() {
 
   // 3. Emission LoRa
   LoRa.beginPacket();
+  LoRa.write(0xff);
+  LoRa.write(0xff);
+  LoRa.write(0x00);
+  LoRa.write(0x00);
+
   LoRa.print(payload);
-  LoRa.endPacket();
+  int rr = LoRa.endPacket();
+  if (rr == 1) {
+    Serial.println("Envoi réussi !");
+  } else {
+    Serial.println("Erreur d'envoi LoRa !");
+  }
 
   // Attendre 5 secondes avant le prochain envoi
   delay(5000);
