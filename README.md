@@ -1,93 +1,166 @@
-# Sensor-Software
+# Sensor Software - LoRa Plant Monitor
 
+## Description du projet
 
+Ce projet permet de collecter des données environnementales à l'aide d'un capteur d'humidité MonkMakes Plant Monitor et de les transmettre via le protocole LoRa. Les données sont envoyées au format JSON pour faciliter leur traitement côté récepteur.
 
-## Getting started
+## Matériel requis
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- **Arduino MKR WAN 1310** - Carte avec module LoRa intégré
+- **Capteur MonkMakes Plant Monitor** - Capteur d'humidité du sol, température et humidité ambiante
+- Câble USB pour la programmation et l'alimentation
+- Antenne LoRa (868 MHz pour l'Europe, 915 MHz pour l'Amérique du Nord)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Connexions
 
-## Add your files
+### Capteur MonkMakes Plant Monitor
+- **VCC** → 5V (MKR WAN 1310)
+- **GND** → GND
+- **TX** → RX (Serial1 - Pin 13 sur MKR WAN 1310)
+- **RX** → TX (Serial1 - Pin 14 sur MKR WAN 1310)
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.isima.fr/soil-kingdom/sensor-software.git
-git branch -M master
-git push -uf origin master
-```
-
-## Integrate with your tools
-
-- [ ] [Set up project integrations](https://gitlab.isima.fr/soil-kingdom/sensor-software/-/settings/integrations)
-
-## Collaborate with your team
-
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### Antenne LoRa
+- Connecter l'antenne sur le connecteur u.FL de la carte MKR WAN 1310
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+### 1. Prérequis logiciels
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+- [PlatformIO](https://platformio.org/) installé dans VS Code
+- Ou [Arduino IDE](https://www.arduino.cc/en/software) avec les bibliothèques suivantes :
+  - Arduino SAMD Boards (pour MKR WAN 1310)
+  - LoRa by Sandeep Mistry
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### 2. Configuration PlatformIO
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Le fichier `platformio.ini` doit contenir :
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```ini
+[env:mkrwan1310]
+platform = atmelsam
+board = mkrwan1310
+framework = arduino
+lib_deps = 
+    sandeepmistry/LoRa@^0.8.0
+monitor_speed = 115200
+```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+### 3. Compilation et téléversement
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```bash
+# Avec PlatformIO
+pio run --target upload
 
-## License
-For open source projects, say how it is licensed.
+# Pour voir les logs série
+pio device monitor
+```
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Configuration LoRa
+
+Le code est configuré pour la bande européenne **868 MHz**. Si vous êtes en Amérique du Nord, modifiez la fréquence dans `main.cpp` :
+
+```cpp
+const long frequency = 915E6; // Pour l'Amérique du Nord
+```
+
+### Paramètres LoRa configurés
+
+- **Fréquence** : 868 MHz (Europe) / 915 MHz (Amérique)
+- **Spreading Factor (SF)** : 7
+- **Bandwidth (BW)** : 125 kHz
+- **Coding Rate (CR)** : 4/5
+- **Sync Word** : 0x12
+- **CRC** : Activé
+- **Preamble Length** : 8
+
+## Format des données
+
+Les données sont envoyées au format JSON via LoRa toutes les **5 secondes** :
+
+```json
+{
+  "moisture": "55",
+  "temperature": "22.5",
+  "humidity": "60"
+}
+```
+
+### Mesures collectées
+
+- **moisture** : Humidité du sol (0-100, valeur arbitraire)
+- **temperature** : Température ambiante (°C)
+- **humidity** : Humidité relative de l'air (%)
+
+## Protocole de communication
+
+### En-tête LoRa
+
+Chaque paquet commence par un en-tête de 4 octets :
+```
+0xFF 0xFF 0x00 0x00
+```
+
+Suivi par le payload JSON.
+
+### Commandes capteur MonkMakes
+
+Le capteur répond aux commandes série suivantes :
+- `'w'` : Demande la valeur d'humidité du sol
+- `'t'` : Demande la température
+- `'h'` : Demande l'humidité ambiante
+- `'L'` / `'l'` : Allumer/éteindre la LED du capteur
+
+## Utilisation
+
+1. **Connecter le matériel** selon le schéma de connexion
+2. **Téléverser le code** sur la carte MKR WAN 1310
+3. **Ouvrir le moniteur série** (115200 bauds) pour voir les logs
+4. **Observer les données** envoyées toutes les 5 secondes
+
+### Exemple de sortie série
+
+```
+--- Démarrage LoRa Sender ---
+LoRa démarré avec succès !
+Configuration LoRa terminée :
+  - SF: 7
+  - BW: 125 kHz
+  - CR: 4/5
+  - Sync: 0x12
+Lecture des capteurs...
+Envoi LoRa : {"moisture":"55","temperature":"22.5","humidity":"60"}
+Envoi réussi !
+```
+
+## Dépannage
+
+### Le module LoRa ne démarre pas
+- Vérifier que l'antenne est bien connectée
+- Vérifier l'alimentation (USB doit fournir suffisamment de courant)
+- Essayer de réinitialiser la carte
+
+### Le capteur ne répond pas
+- Vérifier les connexions TX/RX (elles doivent être croisées)
+- Vérifier l'alimentation du capteur (5V)
+- Vérifier que le capteur est bien configuré à 9600 bauds
+
+### Messages "ERR" dans les données
+- Le capteur ne répond pas dans le délai d'1 seconde
+- Vérifier les connexions série
+- Augmenter le timeout dans la fonction `getSensorValue()` si nécessaire
+
+## Améliorations possibles
+
+- Ajouter un mode veille (deep sleep) pour économiser la batterie
+- Implémenter un protocole de confirmation de réception
+- Ajouter plus de capteurs (luminosité, pression, etc.)
+- Crypter les données transmises
+- Ajuster la fréquence d'envoi selon les besoins
+
+## Licence
+
+Ce projet est fourni tel quel pour un usage éducatif et personnel.
+
+## Auteur
+
+Développé pour la surveillance environnementale avec Arduino MKR WAN 1310 et capteur MonkMakes Plant Monitor.
