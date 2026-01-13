@@ -69,9 +69,9 @@ void loop() {
   String temp = getSensorValue('t');
   String humidity = getSensorValue('h');
 
-  // 2. Création du message à envoyer
-  // Format simple : "M:55 T:22.5 H:60"
-  String payload = "M:" + moisture + " T:" + temp + " H:" + humidity;
+  // 2. Création du message à envoyer en JSON
+  // Format JSON : {"moisture":"55","temperature":"22.5","humidity":"60"}
+  String payload = "{\"moisture\":\"" + moisture + "\",\"temperature\":\"" + temp + "\",\"humidity\":\"" + humidity + "\"}";
 
   Serial.print("Envoi LoRa : ");
   Serial.println(payload);
