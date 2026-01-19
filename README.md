@@ -1,166 +1,124 @@
-# Sensor Software - LoRa Plant Monitor
+# Sensor Software - LoRa Multi-Sensor Monitor
 
 ## Description du projet
 
-Ce projet permet de collecter des données environnementales à l'aide d'un capteur d'humidité MonkMakes Plant Monitor et de les transmettre via le protocole LoRa. Les données sont envoyées au format JSON pour faciliter leur traitement côté récepteur.
+Ce projet permet de collecter des données agronomiques avancées à l'aide de **deux capteurs industriels RS485** (NPK et Température/Humidité/PH) et de les transmettre via le protocole LoRa.
+
+Le système est conçu avec une architecture **"Fail-Safe"** :
+* Les capteurs fonctionnent indépendamment sur le même bus Modbus.
+* Si un capteur est défaillant, débranché ou en erreur, le système continue de fonctionner et transmet les données du capteur survivant.
+* Les données manquantes sont signalées comme `null` dans le JSON transmis.
+
+## Principe de fonctionnement (Multi-Capteurs)
+
+Le système utilise le standard **RS485** qui permet de relier plusieurs capteurs sur les **mêmes fils de données** (montage en parallèle).
+
+* **Bus Partagé :** Tous les capteurs sont branchés sur les mêmes bornes A et B.
+* **Adressage Unique (ID) :** Pour les différencier, chaque capteur a une adresse mémoire unique :
+    * **Capteur NPK** = Adresse **1**
+    * **Capteur Sol** = Adresse **2** (qui était à l'origine à l'**adresse 1** qu'on a donc modifié)
+* **Interrogation Séquentielle :** L'Arduino interroge l'adresse 1, attend la réponse, puis interroge l'adresse 2. Cela évite tout conflit de communication ("collision").
 
 ## Matériel requis
 
-- **Arduino MKR WAN 1310** - Carte avec module LoRa intégré
-- **Capteur MonkMakes Plant Monitor** - Capteur d'humidité du sol, température et humidité ambiante
-- Câble USB pour la programmation et l'alimentation
-- Antenne LoRa (868 MHz pour l'Europe, 915 MHz pour l'Amérique du Nord)
+* **Arduino MKR WAN 1310** - Carte de contrôle + Radio LoRa
+* **Module Adaptateur MAX485** (TTL vers RS485)
+* **Capteur 1 :** Capteur NPK (Azote, Phosphore, Potassium) - *Adresse ID: 1*
+* **Capteur 2 :** Capteur Sol 3-en-1 (Température, Humidité, PH) - *Adresse ID: 2*
+* **Alimentation 12V DC** (Pour les capteurs)
+* **3x Résistances 10kΩ** (Pour le pont diviseur de protection RX)
+* Antenne LoRa (868 MHz Europe / 915 MHz Amérique)
 
-## Connexions
+## Connexions (Câblage Physique)
 
-### Capteur MonkMakes Plant Monitor
-- **VCC** → 5V (MKR WAN 1310)
-- **GND** → GND
-- **TX** → RX (Serial1 - Pin 13 sur MKR WAN 1310)
-- **RX** → TX (Serial1 - Pin 14 sur MKR WAN 1310)
+### 1. Alimentation & Masse Commune
+* **Alim 12V (+)** → Fils **MARRONS** des deux capteurs.
+* **Alim 12V (- / GND)** → Relier ensemble :
+    * Fils **NOIRS** des deux capteurs
+    * GND de l'Arduino MKR
+    * GND du Module MAX485
+    * Masse du pont diviseur (voir point 3)
 
-### Antenne LoRa
-- Connecter l'antenne sur le connecteur u.FL de la carte MKR WAN 1310
+### 2. Module MAX485 vers Arduino
+* **VCC** → 5V (Arduino)
+* **GND** → GND
+* **DI** (Data In) → Pin **14 (TX)** (Arduino MKR)
+* **DE & RE** (Reliés ensemble) → Pin **3** (Arduino MKR)
+
+### 3. Protection RX (Pont Diviseur de Tension)
+*Pour protéger la Pin 13 (RX) de l'Arduino qui ne supporte que 3.3V :*
+1.  Sortie **RO** du module → Entrée **Résistance 1**.
+2.  Sortie **Résistance 1** → Connectée à la Pin **13 (RX)** de l'Arduino **ET** à l'entrée de la **Résistance 2**.
+3.  Sortie **Résistance 2** → Entrée **Résistance 3**.
+4.  Sortie **Résistance 3** → **GND**.
+
+### 4. Bus RS485 (Vers Capteurs)
+* **Borne A** du module → Tous les fils **JAUNES** (ou A) des capteurs.
+* **Borne B** du module → Tous les fils **BLEUS** (ou B) des capteurs.
 
 ## Installation
 
 ### 1. Prérequis logiciels
+* **VS Code + PlatformIO** (Recommandé) ou Arduino IDE.
+* Bibliothèque **LoRa** (Sandeep Mistry).
+* Bibliothèque **ModbusMaster** (Doc Walker / 4-20ma).
 
-- [PlatformIO](https://platformio.org/) installé dans VS Code
-- Ou [Arduino IDE](https://www.arduino.cc/en/software) avec les bibliothèques suivantes :
-  - Arduino SAMD Boards (pour MKR WAN 1310)
-  - LoRa by Sandeep Mistry
-
-### 2. Configuration PlatformIO
-
-Le fichier `platformio.ini` doit contenir :
+### 2. Configuration PlatformIO (`platformio.ini`)
 
 ```ini
 [env:mkrwan1310]
 platform = atmelsam
 board = mkrwan1310
 framework = arduino
-lib_deps = 
-    sandeepmistry/LoRa@^0.8.0
 monitor_speed = 115200
+lib_deps = 
+    sandeepmistry/LoRa @ ^0.8.0
+    4-20ma/ModbusMaster @ ^2.0.1
 ```
 
-### 3. Compilation et téléversement
+### 3. CompilationBash
 
 ```bash
-# Avec PlatformIO
 pio run --target upload
-
-# Pour voir les logs série
 pio device monitor
 ```
 
 ## Configuration LoRa
 
-Le code est configuré pour la bande européenne **868 MHz**. Si vous êtes en Amérique du Nord, modifiez la fréquence dans `main.cpp` :
+Le système utilise le mode "Fire and Forget" (envoi sans confirmation).- Fréquence : 868 MHz (Europe) / 915 MHz (Amérique)
+- SF (Spreading Factor) : 7
+- BW (Bandwidth) : 125 kHz
+- CR : 4/5
+- Sync Word : 0x12
 
-```cpp
-const long frequency = 915E6; // Pour l'Amérique du Nord
-```
+## Format des données (JSON)
 
-### Paramètres LoRa configurés
+Les données sont envoyées toutes les **10 secondes**. Le format est optimisé pour être compact.
 
-- **Fréquence** : 868 MHz (Europe) / 915 MHz (Amérique)
-- **Spreading Factor (SF)** : 7
-- **Bandwidth (BW)** : 125 kHz
-- **Coding Rate (CR)** : 4/5
-- **Sync Word** : 0x12
-- **CRC** : Activé
-- **Preamble Length** : 8
-
-## Format des données
-
-Les données sont envoyées au format JSON via LoRa toutes les **5 secondes** :
+**Exemple de payload complet :**
 
 ```json
-{
-  "moisture": "55",
-  "temperature": "22.5",
-  "humidity": "60"
-}
+{"n":50,"p":15,"k":30,"t":22.5,"h":45.2,"ph":7.1}
+``` 
+
+**Exemple avec un capteur HS (ex: NPK débranché) :**
+
+```json
+{"n":null,"p":null,"k":null,"t":22.5,"h":45.2,"ph":7.1}
 ```
 
-### Mesures collectées
+Légende des clés :
+- `n` : Azote (mg/kg)
+- `p` : Phosphore (mg/kg)
+- `k` : Potassium (mg/kg)
+- `t` : Température (°C)
+- `h` : Humidité Sol (%)
+- `ph` : Niveau PH
 
-- **moisture** : Humidité du sol (0-100, valeur arbitraire)
-- **temperature** : Température ambiante (°C)
-- **humidity** : Humidité relative de l'air (%)
+## Protocole Modbus RS485
 
-## Protocole de communication
+Le code agit comme un **Maître Modbus**.
 
-### En-tête LoRa
+CapteurID ModbusRegistre DépartNombre de registresContenuNPK10x001E3N, P, KSOL20x00003Temp, Hum, PH
 
-Chaque paquet commence par un en-tête de 4 octets :
-```
-0xFF 0xFF 0x00 0x00
-```
-
-Suivi par le payload JSON.
-
-### Commandes capteur MonkMakes
-
-Le capteur répond aux commandes série suivantes :
-- `'w'` : Demande la valeur d'humidité du sol
-- `'t'` : Demande la température
-- `'h'` : Demande l'humidité ambiante
-- `'L'` / `'l'` : Allumer/éteindre la LED du capteur
-
-## Utilisation
-
-1. **Connecter le matériel** selon le schéma de connexion
-2. **Téléverser le code** sur la carte MKR WAN 1310
-3. **Ouvrir le moniteur série** (115200 bauds) pour voir les logs
-4. **Observer les données** envoyées toutes les 5 secondes
-
-### Exemple de sortie série
-
-```
---- Démarrage LoRa Sender ---
-LoRa démarré avec succès !
-Configuration LoRa terminée :
-  - SF: 7
-  - BW: 125 kHz
-  - CR: 4/5
-  - Sync: 0x12
-Lecture des capteurs...
-Envoi LoRa : {"moisture":"55","temperature":"22.5","humidity":"60"}
-Envoi réussi !
-```
-
-## Dépannage
-
-### Le module LoRa ne démarre pas
-- Vérifier que l'antenne est bien connectée
-- Vérifier l'alimentation (USB doit fournir suffisamment de courant)
-- Essayer de réinitialiser la carte
-
-### Le capteur ne répond pas
-- Vérifier les connexions TX/RX (elles doivent être croisées)
-- Vérifier l'alimentation du capteur (5V)
-- Vérifier que le capteur est bien configuré à 9600 bauds
-
-### Messages "ERR" dans les données
-- Le capteur ne répond pas dans le délai d'1 seconde
-- Vérifier les connexions série
-- Augmenter le timeout dans la fonction `getSensorValue()` si nécessaire
-
-## Améliorations possibles
-
-- Ajouter un mode veille (deep sleep) pour économiser la batterie
-- Implémenter un protocole de confirmation de réception
-- Ajouter plus de capteurs (luminosité, pression, etc.)
-- Crypter les données transmises
-- Ajuster la fréquence d'envoi selon les besoins
-
-## Licence
-
-Ce projet est fourni tel quel pour un usage éducatif et personnel.
-
-## Auteur
-
-Développé pour la surveillance environnementale avec Arduino MKR WAN 1310 et capteur MonkMakes Plant Monitor.
+*Note : Les valeurs du capteur SOL sont divisées par 10 par le code (ex: lecture 256 = 25.6°C).*
