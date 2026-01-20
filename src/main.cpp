@@ -5,7 +5,6 @@
 
 // --- CONFIGURATION LoRa ---
 const long frequency = 868E6; // Europe
-// const long frequency = 915E6; // America
 
 // --- CONFIGURATION RS485 / SENSORS ---
 const int MAX485_DE_RE = 3; 
@@ -35,7 +34,7 @@ void setup() {
   Serial1.begin(9600); 
 
   if (!LoRa.begin(frequency)) {
-    Serial.println("❌ Critical error: LoRa HS !");
+    Serial.println("Critical error: LoRa HS !");
     while (1); 
   }
   
@@ -46,7 +45,7 @@ void setup() {
   LoRa.enableCrc();
   LoRa.setPreambleLength(8);
   
-  Serial.println("✅ LoRa started (SF7, BW125)");
+  Serial.println("LoRa started (SF7, BW125)");
 
   // Modbus initialization
   // Sensor 1 : NPK (ID 1)
@@ -81,9 +80,11 @@ void loop() {
     val_n = String(sensorNPK.getResponseBuffer(0));
     val_p = String(sensorNPK.getResponseBuffer(1));
     val_k = String(sensorNPK.getResponseBuffer(2));
-    Serial.println("✅ NPK reading successful");
+    Serial.println("NPK reading successful");
   } else {
-    Serial.print("⚠️ NPK error (Code "); Serial.print(result, HEX); Serial.println(")");
+    Serial.print("NPK error (Code "); 
+    Serial.print(result, HEX); 
+    Serial.println(")");
   }
   
   delay(200); 
@@ -97,9 +98,11 @@ void loop() {
     val_temp = String(sensorSOL.getResponseBuffer(0) / 10.0, 1);
     val_hum  = String(sensorSOL.getResponseBuffer(1) / 10.0, 1);
     val_ph   = String(sensorSOL.getResponseBuffer(2) / 10.0, 1);
-    Serial.println("✅ Sol Temp/Hum/PH reading successful");
+    Serial.println("Sol Temp/Hum/PH reading successful");
   } else {
-    Serial.print("⚠️ Sol error (Code "); Serial.print(result, HEX); Serial.println(")");
+    Serial.print("Sol error (Code "); 
+    Serial.print(result, HEX); 
+    Serial.println(")");
   }
 
   // -----------------------------------------------------------
@@ -134,9 +137,9 @@ void loop() {
   int status = LoRa.endPacket();
 
   if (status) {
-    Serial.println("🚀 Transmission successful !");
+    Serial.println("Transmission successful !");
   } else {
-    Serial.println("❌ LoRa transmission failed");
+    Serial.println("LoRa transmission failed");
   }
 
   // 10 seconds pause before the next measurement
