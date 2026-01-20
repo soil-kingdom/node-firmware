@@ -1,0 +1,24 @@
+image: python:3.11
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PLATFORMIO_CACHE_DIR: "$CI_PROJECT_DIR/.cache/platformio"
+
+cache:
+  paths:
+    - .cache/pip
+    - .cache/platformio
+
+stages:
+ - build
+
+before_script:
+  - "pip install -U platformio"
+
+build:
+  stage: build
+  script:
+    - "pio run -e mkrwan1310"
+  only:
+    - master
+    - merge_requests
