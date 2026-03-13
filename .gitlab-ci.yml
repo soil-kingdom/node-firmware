@@ -22,3 +22,5 @@ build:
   only:
     - master
     - merge_requests
+  tags: 
+    - gitlab-runner-02-isima
