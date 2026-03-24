@@ -1,26 +1,13 @@
-image: python:3.11
-
-variables:
-  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  PLATFORMIO_CACHE_DIR: "$CI_PROJECT_DIR/.cache/platformio"
-
-cache:
-  paths:
-    - .cache/pip
-    - .cache/platformio
+include:
+  - project: 'soil-kingdom/cicd-common'
+    file: '/templates/firmware.yml'
+    ref: master
 
 stages:
- - build
-
-before_script:
-  - "pip install -U platformio"
+ - 🏗️ build
 
 build:
-  stage: build
-  script:
-    - "pio run -e mkrwan1310"
-  only:
-    - master
-    - merge_requests
-  tags: 
-    - gitlab-runner-02-isima
+  extends: .build
+  variables:
+    PLATFORMIO_ENV: mkrwan1310
+    
