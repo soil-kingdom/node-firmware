@@ -4,6 +4,7 @@
 #include <ModbusMaster.h>
 #include "SensorReader/ModbusReader.h"
 #include "LoRaCom/LoRaCom.h"
+#include "LoRaCom/Packet.h"
 
 ModbusReader* modbusReader = nullptr;
 LoRaCom* loRaCom = nullptr;
@@ -19,9 +20,14 @@ void setup() {
   Serial1.begin(9600);
   modbusReader = new ModbusReader();
   loRaCom = new LoRaCom();
+
+  // TODO : check eeprom private key and hub public key
+  Packet initPacket(PKT_INIT, (uint8_t*)"\x00\x00\x00\x01", (uint8_t*)"\xFF\xFF\xFF\xFF", 0);
+  loRaCom->send(initPacket);
 }
 
 void loop() {
+  /*
   Serial.println("\n--- Starting reading cycle ---");
 
   modbusReader->read();
@@ -33,4 +39,7 @@ void loop() {
   loRaCom->send(payload);
 
   delay(10000);
+  */
+  Packet receivedPacket = loRaCom->receive();
+  receivedPacket.debugPrint();
 }
