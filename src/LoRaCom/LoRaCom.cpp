@@ -61,7 +61,7 @@ Packet LoRaCom::receive() {
         uint8_t buf[PACKET_MAX_TOTAL];
         int len = LoRa.readBytes(buf, packetSize);
         if (len > 0) {
-            if (Packet::fromBytes(buf, len, packet)) {
+            if (len > 4 && Packet::fromBytes(buf + 4, len - 4, packet)) {
                 Serial.println("Packet parsed successfully !");
                 packet.debugPrint();
                 return packet;

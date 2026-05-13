@@ -6,14 +6,16 @@
 #include "LoRaCom/LoRaCom.h"
 #include "LoRaCom/Packet.h"
 
-ModbusReader* modbusReader = nullptr;
-LoRaCom* loRaCom = nullptr;
+ModbusReader *modbusReader = nullptr;
+LoRaCom *loRaCom = nullptr;
 
-void setup() {
-  Serial.begin(115200); 
-  
+void setup()
+{
+  Serial.begin(115200);
+
   unsigned long start = millis();
-  while (!Serial && millis() - start < 3000);
+  while (!Serial && millis() - start < 3000)
+    ;
 
   Serial.println("\n--- Starting LoRa + RS485 Multi-Sensors System ---");
 
@@ -22,11 +24,13 @@ void setup() {
   loRaCom = new LoRaCom();
 
   // TODO : check eeprom private key and hub public key
-  Packet initPacket(PKT_INIT, (uint8_t*)"\x00\x00\x00\x01", (uint8_t*)"\xFF\xFF\xFF\xFF", 0);
+  Packet initPacket(PKT_INIT, (uint8_t *)"\x00\x00\x00\x01", (uint8_t *)"\xFF\xFF\xFF\xFF", 0);
+  initPacket.debugPrint();
   loRaCom->send(initPacket);
 }
 
-void loop() {
+void loop()
+{
   /*
   Serial.println("\n--- Starting reading cycle ---");
 
@@ -41,5 +45,12 @@ void loop() {
   delay(10000);
   */
   Packet receivedPacket = loRaCom->receive();
-  receivedPacket.debugPrint();
+  if (receivedPacket.header.type == PKT_CHALLENGE)
+  {
+    receivedPacket.debugPrint();
+    Serial.println("Received PKT_CHALLENGE from hub, starting handshake...");
+    String challengePayload((char*)receivedPacket.payload, receivedPacket.header.payloadLen);
+    Serial.print("Challenge payload: ");
+    Serial.println(challengePayload);
+  }
 }
