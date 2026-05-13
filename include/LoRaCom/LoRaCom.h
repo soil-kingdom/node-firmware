@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <LoRa.h>
+#include <Packet/Packet.h>
 
 class LoRaCom {
 private: 
@@ -12,4 +13,6 @@ private:
 public:
     LoRaCom();
     void send(String payload);
+    void send(const Packet& packet);
+    bool receive(Packet& packet);
 };
