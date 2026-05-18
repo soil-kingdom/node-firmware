@@ -3,7 +3,7 @@
 #include <functional>
 #include <ModbusMaster.h>
 
-#define NPK_SENSOR_ID 1
+#define NPK_SENSOR_ID 2
 #define SOL_SENSOR_ID 2
 
 class ModbusReader : public ISensorReader

@@ -102,7 +102,6 @@ void setup()
 
 void loop()
 {
-  /*
   Packet receivedPacket;
 
   // State machine: SLEEP -> receive PKT_INIT -> send PKT_RESPONSE -> WAITING_ACK -> receive PKT_ACK -> DEEP_SLEEP -> after 1min -> SLEEP
@@ -193,15 +192,4 @@ void loop()
       }
     }
   }
-  */
-  Serial.println("\n[DEBUG] Reading sensors...");
-
-  modbusReader->read();
-  String payload = modbusReader->toPayload();
-
-  Serial.print("[DEBUG] Sensor payload: ");
-  Serial.println(payload);
-  Serial.println("[DEBUG] End of sensor read cycle");
-
-  delay(5000);
 }
