@@ -1,11 +1,22 @@
 #include "SensorReader/ModbusReader.h"
+#include "wiring_private.h"
+
+// Create Serial2 on SERCOM3: Pin 1 = RX (PA23, PAD[1]), Pin 0 = TX (PA22, PAD[0])
+// RS485 module must be wired to pins 0 (TX/DI) and 1 (RX/RO) instead of pins 13/14
+Uart Serial2(&sercom3, 1, 0, SERCOM_RX_PAD_1, UART_TX_PAD_0);
+
+void SERCOM3_Handler() {
+    Serial2.IrqHandler();
+}
 
 ModbusReader::ModbusReader() : sensorNPK(), sensorSOL()
 {
     pinMode(MAX485_DE_RE, OUTPUT);
     digitalWrite(MAX485_DE_RE, LOW);
 
-    Serial2.begin(9600); 
+    Serial2.begin(9600);
+    pinPeripheral(0, PIO_SERCOM);  // PA22 -> SERCOM3 TX
+    pinPeripheral(1, PIO_SERCOM);  // PA23 -> SERCOM3 RX
 
     // Modbus initialization
     // Sensor 1 : NPK (ID 1)
