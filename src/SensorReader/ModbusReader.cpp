@@ -40,12 +40,13 @@ void ModbusReader::read() {
 
 String ModbusReader::toPayload() {
     String payload = "{";
-    payload += "\"n\":" + val_n + ",";
-    payload += "\"p\":" + val_p + ",";
-    payload += "\"k\":" + val_k + ",";
-    payload += "\"t\":" + val_temp + ",";
-    payload += "\"h\":" + val_hum + ",";
-    payload += "\"ph\":" + val_ph;
+    payload += "\"timestamp\":" + String(millis()) + ",";
+    payload += "\"azote\":" + val_n + ",";
+    payload += "\"phosphore\":" + val_p + ",";
+    payload += "\"potassium\":" + val_k + ",";
+    payload += "\"temp\":" + val_temp + ",";
+    payload += "\"ph\":" + val_ph + ",";
+    payload += "\"humidity\":" + val_hum;
     payload += "}";
 
     return payload;
