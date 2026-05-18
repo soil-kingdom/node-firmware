@@ -3,6 +3,7 @@
 #include <ModbusMaster.h>
 #include "SensorReader/ModbusReader.h"
 #include "LoRaCom/LoRaCom.h"
+#include "BoardIdentifier/BoardIdentifier.h"
 #include <Packet/Packet.h>
 
 ModbusReader *modbusReader = nullptr;
@@ -22,28 +23,20 @@ static uint32_t deepSleepStartTime = 0;
 static const uint32_t ACK_TIMEOUT = 10000;         // 10 seconds timeout for PKT_ACK
 static const uint32_t DEEP_SLEEP_DURATION = 60000; // 1 minute deep sleep
 
-// Read the real unique chip ID from SAMD21 (MKR WAN 1310)
-// The SAMD21 stores a 128-bit unique ID in the auxiliary memory space
-static void getChipUUID(uint8_t uuid[4])
-{
-  // Read 4 bytes from the SAMD21's unique ID area (using first 32 bits)
-  // Memory area: 0x0080A040 + offsets
-  uint32_t chipId0 = *(volatile uint32_t *)0x0080A040;
-
-  // Convert to 4 bytes (big-endian)
-  uuid[0] = (chipId0 >> 24) & 0xFF;
-  uuid[1] = (chipId0 >> 16) & 0xFF;
-  uuid[2] = (chipId0 >> 8) & 0xFF;
-  uuid[3] = chipId0 & 0xFF;
-}
-
-// Node UUID - read at runtime from chip
+// Node UUID - read at runtime from chip (first 4 bytes of 128-bit unique ID)
 static uint8_t NODE_UUID[4] = {0x00, 0x00, 0x00, 0x00};
 
-static String uuidToString(const uint8_t *uuid)
+// Convert raw bytes to hex string
+static String hexToString(const uint8_t *data, size_t len)
 {
-  char buffer[9];
-  snprintf(buffer, sizeof(buffer), "%02X%02X%02X%02X", uuid[0], uuid[1], uuid[2], uuid[3]);
+  char buffer[len * 2 + 1];
+  const char hexChars[] = "0123456789ABCDEF";
+  size_t j = 0;
+  for (size_t i = 0; i < len; ++i) {
+    buffer[j++] = hexChars[(data[i] >> 4) & 0x0F];
+    buffer[j++] = hexChars[data[i] & 0x0F];
+  }
+  buffer[j] = '\0';
   return String(buffer);
 }
 
@@ -64,7 +57,7 @@ static Packet buildResponsePacket(const Packet &initPacket)
   modbusReader->read();
   String sensors = modbusReader->toPayload();
   String payload = "{";
-  payload += "\"uuid\":\"" + uuidToString(NODE_UUID) + "\",";
+  payload += "\"uuid\":\"" + hexToString(NODE_UUID, 4) + "\",";
   payload += "\"sensors\":" + sensors;
   payload += "}";
 
@@ -89,14 +82,21 @@ void setup()
 
   Serial.println("\n--- Starting LoRa + RS485 Multi-Sensors System ---");
 
-  // Read the real UUID from the SAMD21 chip
-  getChipUUID(NODE_UUID);
+  // Read the real UUID from the SAMD21 chip (128-bit, extract first 4 bytes for this node ID)
+  const char* fullUUID = BoardIdentifier::getBoardIdentifier();
+  for (int i = 0; i < 4; ++i) {
+    char hex[3];
+    hex[0] = fullUUID[i * 2];
+    hex[1] = fullUUID[i * 2 + 1];
+    hex[2] = '\0';
+    NODE_UUID[i] = (uint8_t)strtol(hex, NULL, 16);
+  }
 
   modbusReader = new ModbusReader();
   loRaCom = new LoRaCom();
 
   Serial.print("Node UUID: ");
-  Serial.println(uuidToString(NODE_UUID));
+  Serial.println(hexToString(NODE_UUID, 4));
   Serial.println("Waiting for hub broadcast (PKT_INIT)...");
 }
 
@@ -142,9 +142,9 @@ void loop()
           memcpy(ackUUID, receivedPacket.payload, 4);
 
           Serial.print("[ACK VALIDATION] ACK UUID: ");
-          Serial.println(uuidToString(ackUUID));
+          Serial.println(hexToString(ackUUID, 4));
           Serial.print("[ACK VALIDATION] Our UUID: ");
-          Serial.println(uuidToString(NODE_UUID));
+          Serial.println(hexToString(NODE_UUID, 4));
 
           // Check if the ACK is for this node
           if (memcmp(ackUUID, NODE_UUID, 4) == 0) {
