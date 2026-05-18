@@ -9,5 +9,10 @@ stages:
 build:
   extends: .build
   variables:
-    PLATFORMIO_ENV: mkrwan1310
+    PLATFORMIO_ENV: main
+
+build-init:
+  extends: .build
+  variables:
+    PLATFORMIO_ENV: init
     
