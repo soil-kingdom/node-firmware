@@ -5,16 +5,16 @@ ModbusReader::ModbusReader() : sensorNPK(), sensorSOL()
     pinMode(MAX485_DE_RE, OUTPUT);
     digitalWrite(MAX485_DE_RE, LOW);
 
-    Serial1.begin(9600); 
+    Serial2.begin(9600); 
 
     // Modbus initialization
     // Sensor 1 : NPK (ID 1)
-    sensorNPK.begin(NPK_SENSOR_ID, Serial1);
+    sensorNPK.begin(NPK_SENSOR_ID, Serial2);
     sensorNPK.preTransmission(preTransmission);
     sensorNPK.postTransmission(postTransmission);
     
     // Sensor 2 : Sol (ID 2)
-    sensorSOL.begin(SOL_SENSOR_ID, Serial1);
+    sensorSOL.begin(SOL_SENSOR_ID, Serial2);
     sensorSOL.preTransmission(preTransmission);
     sensorSOL.postTransmission(postTransmission);
 }
