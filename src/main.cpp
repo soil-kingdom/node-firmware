@@ -1,12 +1,25 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <ModbusMaster.h>
+#include <ArduinoECCX08.h>
+#include <FlashStorage.h>
 #include "SensorReader/ModbusReader.h"
 #include "LoRaCom/LoRaCom.h"
+#include "BLEPairing/BLEPairing.h"
 #include <Packet/Packet.h>
 
+struct NodeConfig {
+  bool   valid;
+  char   serverPubKey[BLE_PUBKEY_MAX_LEN + 1];
+};
+
+FlashStorage(flash_config, NodeConfig);
+
 ModbusReader* modbusReader = nullptr;
-LoRaCom* loRaCom = nullptr;
+LoRaCom*      loRaCom     = nullptr;
+BLEPairing*   blePairing  = nullptr;
+
+static String serverPubKey = "";
 
 // State machine for sleep/wake cycle
 enum NodeState {
@@ -21,27 +34,64 @@ static uint32_t deepSleepStartTime = 0;
 static const uint32_t ACK_TIMEOUT = 10000;      // 10 seconds timeout for PKT_ACK
 static const uint32_t DEEP_SLEEP_DURATION = 60000;  // 1 minute deep sleep
 
-// Read the real unique chip ID from SAMD21 (MKR WAN 1310)
-// The SAMD21 stores a 128-bit unique ID in the auxiliary memory space
-static void getChipUUID(uint8_t uuid[4]) {
-  // Read 4 bytes from the SAMD21's unique ID area (using first 32 bits)
-  // Memory area: 0x0080A040 + offsets
-  uint32_t chipId0 = *(volatile uint32_t *)0x0080A040;
-  
-  // Convert to 4 bytes (big-endian)
-  uuid[0] = (chipId0 >> 24) & 0xFF;
-  uuid[1] = (chipId0 >> 16) & 0xFF;
-  uuid[2] = (chipId0 >> 8) & 0xFF;
-  uuid[3] = chipId0 & 0xFF;
-}
-
-// Node UUID - read at runtime from chip
+// Node UUID - derived at runtime from provisioned board UUID
 static uint8_t NODE_UUID[4] = {0x00, 0x00, 0x00, 0x00};
 
 static String uuidToString(const uint8_t* uuid) {
   char buffer[9];
   snprintf(buffer, sizeof(buffer), "%02X%02X%02X%02X", uuid[0], uuid[1], uuid[2], uuid[3]);
   return String(buffer);
+}
+
+// Returns the provisioned UUID from ECCX08 slot 8 (written by init.cpp).
+// Halts if ECCX08 is unavailable or UUID not provisioned — run init.cpp first.
+static String readBoardUUID() {
+  const uint8_t DATA_SLOT = 8;
+  uint8_t buf[32] = {0};
+
+  if (!ECCX08.begin()) {
+    Serial.println("[UUID] ERROR: ECCX08 not found. Check hardware.");
+    while (true) { delay(1000); }
+  }
+  if (!ECCX08.locked()) {
+    Serial.println("[UUID] ERROR: ECCX08 not locked. Run the init sketch first.");
+    while (true) { delay(1000); }
+  }
+
+  ECCX08.readSlot(DATA_SLOT, buf, sizeof(buf));
+  String raw;
+  for (int i = 0; i < 32; i++) {
+    if (buf[i] >= 32 && buf[i] <= 126) raw += (char)buf[i];
+  }
+  raw.trim();
+
+  if (raw.length() != 32) {
+    Serial.println("[UUID] ERROR: UUID not provisioned in ECCX08 slot 8. Run the init sketch first.");
+    while (true) { delay(1000); }
+  }
+
+  return raw.substring(0, 8) + "-" +
+         raw.substring(8, 12) + "-" +
+         raw.substring(12, 16) + "-" +
+         raw.substring(16, 20) + "-" +
+         raw.substring(20, 32);
+}
+
+// Extract first 4 bytes from a UUID string into a byte array.
+// Mirrors the hub's getHubId() pattern: strips dashes, parses leading hex chars.
+static void uuidToNodeId(const String& uuid, uint8_t nodeId[4]) {
+  memset(nodeId, 0, 4);
+  String hex = uuid;
+  hex.replace("-", "");
+  for (uint8_t i = 0; i < 4 && (i * 2 + 1) < (uint8_t)hex.length(); i++) {
+    auto h = [](char c) -> uint8_t {
+      if (c >= '0' && c <= '9') return c - '0';
+      if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+      if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+      return 0;
+    };
+    nodeId[i] = (h(hex.charAt(i * 2)) << 4) | h(hex.charAt(i * 2 + 1));
+  }
 }
 
 static bool isBroadcastPacket(const Packet& packet) {
@@ -79,20 +129,53 @@ void setup() {
 
   Serial.println("\n--- Starting LoRa + RS485 Multi-Sensors System ---");
 
-  // Read the real UUID from the SAMD21 chip
-  getChipUUID(NODE_UUID);
+  String boardUUID = readBoardUUID();
+  uuidToNodeId(boardUUID, NODE_UUID);
 
   Serial1.begin(9600);
   modbusReader = new ModbusReader();
-  loRaCom = new LoRaCom();
+  loRaCom      = new LoRaCom();
 
   Serial.print("Node UUID: ");
   Serial.println(uuidToString(NODE_UUID));
+
+  blePairing = new BLEPairing(boardUUID);
+  if (!blePairing->begin()) {
+    Serial.println("WARNING: BLE pairing unavailable");
+  }
+
+  NodeConfig cfg = flash_config.read();
+  if (cfg.valid) {
+    serverPubKey = String(cfg.serverPubKey);
+    Serial.print("[Flash] Server public key loaded: ");
+    Serial.println(serverPubKey);
+  } else {
+    Serial.println("[Flash] No server public key stored yet.");
+  }
+
   Serial.println("Waiting for hub broadcast (PKT_INIT)...");
 }
 
 void loop() {
   Packet receivedPacket;
+
+  if (blePairing) {
+    blePairing->poll();
+
+    if (blePairing->isPubKeyReceived()) {
+      serverPubKey = blePairing->getPubKey();
+
+      NodeConfig cfg;
+      cfg.valid = true;
+      serverPubKey.toCharArray(cfg.serverPubKey, sizeof(cfg.serverPubKey));
+      flash_config.write(cfg);
+
+      Serial.print("[Flash] Server public key saved: ");
+      Serial.println(serverPubKey);
+
+      blePairing->clearPubKey();
+    }
+  }
 
   // State machine: SLEEP -> receive PKT_INIT -> send PKT_RESPONSE -> WAITING_ACK -> receive PKT_ACK -> DEEP_SLEEP -> after 1min -> SLEEP
   

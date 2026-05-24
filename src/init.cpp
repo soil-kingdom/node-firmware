@@ -40,17 +40,21 @@ void setup() {
     Serial.println(F("Writing and locking standard Arduino TLS profile..."));
     
     if (!ECCX08.writeConfiguration(ECCX08_DEFAULT_TLS_CONFIG)) {
-      displayError(F("Failed to write and lock ECCX08 configuration."));
+      displayError(F("Failed to write ECCX08 configuration."));
     }
-    
+
+    if (!ECCX08.lock()) {
+      displayError(F("Failed to lock ECCX08 configuration."));
+    }
+
     Serial.println(F("SUCCESS: Device is now configured!"));
     Serial.println(F("IMPORTANT: Please UNPLUG and REPLUG the USB cable now, then restart."));
     
     while (true) { delay(1000); }
   }
 
-  if (!ECCX08.generatePublicKey(KEY_SLOT, publicKeyRaw)) {
-    displayError(F("Failed to retrieve public key from Slot 0."));
+  if (!ECCX08.generatePrivateKey(KEY_SLOT, publicKeyRaw)) {
+    displayError(F("Failed to generate private key in Slot 0."));
   }
 
   String publicKeyHex;
