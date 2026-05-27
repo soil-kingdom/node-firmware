@@ -27,14 +27,14 @@ void ModbusReader::read() {
 
 
 
-String ModbusReader::toPayload() {
+String ModbusReader::toPayload(const String& nodeUuid, unsigned long timestamp) {
     String payload = "{";
-    payload += "\"n\":" + val_n + ",";
-    payload += "\"p\":" + val_p + ",";
-    payload += "\"k\":" + val_k + ",";
-    payload += "\"t\":" + val_temp + ",";
-    payload += "\"h\":" + val_hum + ",";
-    payload += "\"ph\":" + val_ph;
+    payload += "\"n\":"    + (val_n.isEmpty()    ? "0" : val_n)    + ",";
+    payload += "\"p\":"    + (val_p.isEmpty()    ? "0" : val_p)    + ",";
+    payload += "\"k\":"    + (val_k.isEmpty()    ? "0" : val_k)    + ",";
+    payload += "\"temp\":" + (val_temp.isEmpty() ? "0" : val_temp) + ",";
+    payload += "\"ph\":"   + (val_ph.isEmpty()   ? "0" : val_ph)   + ",";
+    payload += "\"h\":"    + (val_hum.isEmpty()  ? "0" : val_hum);
     payload += "}";
 
     return payload;

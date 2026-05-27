@@ -9,5 +9,5 @@ public:
     ~ISensorReader() = default;
 
     virtual void read() = 0;
-    virtual String toPayload() = 0;
+    virtual String toPayload(const String& nodeUuid, unsigned long timestamp) = 0;
 };

@@ -25,6 +25,6 @@ public:
     static const int MAX485_DE_RE = 3;
     ModbusReader();
     void read() override;
-    String toPayload() override;
+    String toPayload(const String& nodeUuid, unsigned long timestamp) override;
 };
 
