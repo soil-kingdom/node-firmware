@@ -136,6 +136,10 @@ static bool isBroadcastPacket(const Packet &packet)
   return true;
 }
 
+static int ueccRng(uint8_t *dest, unsigned size) {
+  return ECCX08.random(dest, size) ? 1 : 0;
+}
+
 // Extrait les 64 octets bruts (X||Y) d'une clé P-256 au format PEM SubjectPublicKeyInfo.
 // Retourne 128 hex chars, ou "" en cas d'erreur.
 static String extractRawKeyFromPEM(const String &pem)
@@ -330,12 +334,13 @@ void setup()
 
   Serial.println("\n--- Starting LoRa + RS485 Multi-Sensors System ---");
   randomSeed(analogRead(0));
+  uECC_set_rng(ueccRng);
 
   String boardUUID = readBoardUUID();
   BOARD_UUID_STR = boardUUID;
   uuidToNodeId(boardUUID, NODE_UUID);
 
-  Serial1.begin(9600);
+
   modbusReader = new ModbusReader();
   loRaCom = new LoRaCom();
 
